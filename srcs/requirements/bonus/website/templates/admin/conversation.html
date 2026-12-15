@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conversation #{{ conversation.id }}</title>
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body class="admin-body">
+    <div class="admin-layout">
+        <nav class="admin-nav">
+            <span class="admin-brand">{{ data.name }}</span>
+            <a href="/">← Back</a>
+            <a href="/logout" class="nav-logout">Logout</a>
+        </nav>
+        <main class="admin-main">
+            <div class="admin-title">
+                <h1>Conversation #{{ conversation.id }}</h1>
+                <p>{{ conversation.name }} &mdash; {{ conversation.email }}
+                   <span class="status-tag {{ conversation.status }}">{{ conversation.status }}</span>
+                </p>
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                <div class="flash {{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endwith %}
+
+            <div class="admin-chat-history" id="chatHistory">
+                {% for msg in messages %}
+                <div class="chat-message {{ 'user' if msg.sender == 'user' else 'admin' }}">
+                    <div class="bubble">{{ msg.content }}</div>
+                    <small class="msg-time">{{ 'User' if msg.sender == 'user' else 'You (Admin)' }} · {{ msg.created_at }}</small>
+                </div>
+                {% endfor %}
+            </div>
+
+            <form method="POST" class="admin-reply-form">
+                <textarea name="reply" rows="3" placeholder="Type your reply…" required></textarea>
+                <div class="form-actions">
+                    <button type="submit">Send Reply</button>
+                </div>
+            </form>
+        </main>
+    </div>
+    <script>
+        async function refresh() {
+            try {
+                const res = await fetch('/conversation/{{ conversation.id }}/history');
+                const msgs = await res.json();
+                const el = document.getElementById('chatHistory');
+                el.innerHTML = msgs.map(m => `
+                    <div class="chat-message ${m.sender === 'user' ? 'user' : 'admin'}">
+                        <div class="bubble">${m.content.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
+                        <small class="msg-time">${m.sender === 'user' ? 'User' : 'You (Admin)'} · ${m.created_at}</small>
+                    </div>
+                `).join('');
+                el.scrollTop = el.scrollHeight;
+            } catch(e) {}
+        }
+        setInterval(refresh, 5000);
+        document.getElementById('chatHistory').scrollTop = document.getElementById('chatHistory').scrollHeight;
+    </script>
+</body>
+</html>

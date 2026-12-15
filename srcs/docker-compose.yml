@@ -1,0 +1,197 @@
+services:
+  nginx:
+    image: nginx
+    build:
+      context: .
+      dockerfile: requirements/nginx/Dockerfile
+    container_name: nginx
+    depends_on:
+      - wordpress
+    ports:
+      - "443:443"
+    networks:
+      - inception
+    volumes:
+      - ./requirements/nginx/conf/:/etc/nginx/http.d/
+      - ./requirements/nginx/tools:/etc/nginx/ssl/
+      - wp-volume:/var/www/
+    restart: always
+
+  mariadb:
+    image: mariadb
+    build:
+      context: .
+      dockerfile: requirements/mariadb/Dockerfile
+    environment:
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+    secrets:
+      - db_password
+      - db_root_password
+    container_name: mariadb
+    ports:
+      - "3306:3306"
+    networks:
+      - inception
+    volumes:
+      - db-volume:/var/lib/mysql
+    restart: always
+
+  wordpress:
+    image: wordpress
+    build:
+      context: .
+      dockerfile: requirements/wordpress/Dockerfile
+    environment:
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DOMAIN_NAME: ${DOMAIN_NAME}
+      WP_TITLE: ${WP_TITLE}
+      WP_ADMIN_USER: ${WP_ADMIN_USER}
+      WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL}
+    secrets:
+      - db_password
+      - redis_password
+      - wp_admin_password
+    container_name: wordpress
+    depends_on:
+      - mariadb
+    restart: always
+    networks:
+      - inception
+    volumes:
+      - wp-volume:/var/www/
+
+  redis:
+    image: redis
+    build:
+      context: .
+      dockerfile: requirements/bonus/redis/Dockerfile
+    secrets:
+      - redis_password
+    container_name: redis
+    networks:
+      - inception
+    restart: always
+
+  vsftpd:
+    image: vsftpd
+    build:
+      context: .
+      dockerfile: requirements/bonus/vsftpd/Dockerfile
+    environment:
+      FTP_USR: ${FTP_USR}
+    secrets:
+      - ftp_password
+    container_name: vsftpd
+    ports:
+      - "21:21"
+    volumes:
+      - wp-volume:/var/www/
+    networks:
+      - inception
+    restart: always
+
+  adminer:
+    image: adminer
+    build:
+      context: .
+      dockerfile: requirements/bonus/adminer/Dockerfile
+    container_name: adminer
+    depends_on:
+      - mariadb
+    ports:
+      - "8080:8080"
+    networks:
+      - inception
+    restart: always
+
+  cv-website:
+    image: cv-website
+    build:
+      context: ./requirements/bonus/website
+      dockerfile: Dockerfile
+    container_name: cv-website
+    command: >
+      sh -c "python -c 'from app import init_db; init_db()'
+      && exec gunicorn -c gunicorn_config.py app:app"
+    environment:
+      CHAT_DB_PATH: /data/chat.db
+      SECRET_KEY_FILE: /run/secrets/cv_secret_key
+    secrets:
+      - cv_secret_key
+    ports:
+      - "8081:5000"
+    volumes:
+      - cv-volume:/data
+    networks:
+      - inception
+    restart: always
+
+  cv-admin:
+    image: cv-admin
+    build:
+      context: ./requirements/bonus/website
+      dockerfile: Dockerfile
+    container_name: cv-admin
+    command:
+      - gunicorn
+      - -c
+      - gunicorn_admin_config.py
+      - admin_app:app
+    environment:
+      CHAT_DB_PATH: /data/chat.db
+      SECRET_KEY_FILE: /run/secrets/cv_secret_key
+      ADMIN_PASSWORD_FILE: /run/secrets/cv_admin_password
+      NOTIFY_URL: http://cv-website:5000/notify
+    secrets:
+      - cv_secret_key
+      - cv_admin_password
+    ports:
+      - "127.0.0.1:5001:5001"
+    volumes:
+      - cv-volume:/data
+    depends_on:
+      - cv-website
+    networks:
+      - inception
+    restart: always
+
+volumes:
+  wp-volume:
+    driver_opts:
+      o: bind
+      type: none
+      device: /home/${USER}/data/wordpress
+
+  db-volume:
+    driver_opts:
+      o: bind
+      type: none
+      device: /home/${USER}/data/mariadb
+
+  cv-volume:
+    driver_opts:
+      o: bind
+      type: none
+      device: /home/${USER}/data/cv
+
+secrets:
+  db_password:
+    file: ../secrets/db_password.txt
+  db_root_password:
+    file: ../secrets/db_root_password.txt
+  redis_password:
+    file: ../secrets/redis_password.txt
+  ftp_password:
+    file: ../secrets/ftp_password.txt
+  cv_secret_key:
+    file: ../secrets/cv_secret_key.txt
+  cv_admin_password:
+    file: ../secrets/cv_admin_password.txt
+  wp_admin_password:
+    file: ../secrets/wp_admin_password.txt
+
+networks:
+  inception:
+    driver: bridge

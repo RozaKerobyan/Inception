@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard — Admin</title>
+    <link rel="stylesheet" href="/static/css/admin.css">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body class="admin-body">
+    <div class="admin-layout">
+        <nav class="admin-nav">
+            <span class="admin-brand">{{ data.name }}</span>
+            <a href="/" class="active">Conversations</a>
+            <a href="/logout" class="nav-logout">Logout</a>
+        </nav>
+        <main class="admin-main">
+            <div class="admin-title">
+                <h1>Conversations {% if unread > 0 %}<span class="badge">{{ unread }} new</span>{% endif %}</h1>
+                <p>Open a conversation and reply directly from here.</p>
+            </div>
+            <div class="conv-table-wrap">
+                <table class="conv-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Status</th>
+                            <th>Last Message</th>
+                            <th>Updated</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for conv in conversations %}
+                        <tr class="{{ 'row-new' if conv.status in ('new','waiting') else '' }}">
+                            <td>{{ conv.id }}</td>
+                            <td>{{ conv.name }}</td>
+                            <td>{{ conv.email }}</td>
+                            <td><span class="status-tag {{ conv.status }}">{{ conv.status }}</span></td>
+                            <td class="msg-preview">{{ conv.latest_message or '—' }}</td>
+                            <td class="ts">{{ conv.updated_at }}</td>
+                            <td><a class="view-btn" href="/conversation/{{ conv.id }}">Open</a></td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="empty">No conversations yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+    <script>setTimeout(() => location.reload(), 10000);</script>
+</body>
+</html>

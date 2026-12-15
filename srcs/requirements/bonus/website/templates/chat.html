@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat with {{ data.name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+</head>
+<body class="chat-body">
+
+    <div class="messenger-shell">
+        <aside class="messenger-sidebar">
+            <div class="ms-header">
+                <a href="/" class="ms-back">← Back</a>
+                <span class="ms-brand">{{ data.name }}</span>
+            </div>
+            <div class="ms-profile">
+                <div class="ms-avatar">
+                    {% if data.profile_image %}
+                        <img src="{{ url_for('static', filename=data.profile_image) }}" alt="{{ data.name }}">
+                    {% else %}
+                        RK
+                    {% endif %}
+                </div>
+                <div>
+                    <strong>{{ data.name }}</strong>
+                    <span class="ms-status"><span class="online-dot"></span> Online</span>
+                </div>
+            </div>
+            <p class="ms-note">Send a message below. I'll see it in the admin panel and reply here as soon as I can.</p>
+        </aside>
+
+        <div class="messenger-main">
+            <div class="messenger-topbar">
+                <div class="ms-avatar sm">
+                    {% if data.profile_image %}
+                        <img src="{{ url_for('static', filename=data.profile_image) }}" alt="{{ data.name }}">
+                    {% else %}
+                        RK
+                    {% endif %}
+                </div>
+                <div>
+                    <strong>{{ data.name }}</strong>
+                    <span class="ms-status"><span class="online-dot"></span> Online</span>
+                </div>
+            </div>
+
+            <div class="messenger-history" id="chatHistory">
+                {% if not conversation %}
+                <div class="chat-welcome">
+                    <div class="chat-welcome-icon">👋</div>
+                    <p>Hi! Fill in your name and email below and send your first message.</p>
+                </div>
+                {% else %}
+                    {% for msg in messages %}
+                    <div class="chat-message {{ 'user' if msg.sender == 'user' else 'admin' }}">
+                        <div class="bubble">{{ msg.content }}</div>
+                        <small class="msg-time">{{ msg.created_at }}</small>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+
+            <form method="POST" class="messenger-form" id="chatForm">
+                {% if not conversation %}
+                <div class="form-row">
+                    <input type="text"  name="name"  placeholder="Your name"  required>
+                    <input type="email" name="email" placeholder="Your email" required>
+                </div>
+                {% else %}
+                <input type="hidden" name="name"  value="{{ conversation.name }}">
+                <input type="hidden" name="email" value="{{ conversation.email }}">
+                {% endif %}
+                <div class="form-input-row">
+                    <textarea name="message" id="messageInput" placeholder="Type a message…" rows="1" required></textarea>
+                    <button type="submit" class="send-btn" title="Send">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"/>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                        </svg>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if conversation %}
+    <script src="https://cdn.socket.io/4.6.1/socket.io.min.js" integrity="" crossorigin="anonymous"></script>
+    <script>
+        const conversationId = {{ conversation.id }};
+
+        function scrollBottom() {
+            const el = document.getElementById('chatHistory');
+            el.scrollTop = el.scrollHeight;
+        }
+
+        const socket = io();
+        socket.on('connect', () => {
+            socket.emit('join', { conversation_id: conversationId });
+        });
+
+        socket.on('new_message', (m) => {
+            try {
+                const container = document.getElementById('chatHistory');
+                container.insertAdjacentHTML('beforeend', `\n                    <div class="chat-message ${m.sender === 'user' ? 'user' : 'admin'}">\n                        <div class="bubble">${String(m.content).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>\n                        <small class="msg-time">${m.created_at || ''}</small>\n                    </div>\n                `);
+                scrollBottom();
+            } catch (e) { }
+        });
+
+        // auto-resize and submit shortcuts
+        const ta = document.getElementById('messageInput');
+        ta.addEventListener('input', () => {
+            ta.style.height = 'auto';
+            ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+        });
+        ta.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                document.getElementById('chatForm').submit();
+            }
+        });
+
+        scrollBottom();
+    </script>
+    {% endif %}
+</body>
+</html>
